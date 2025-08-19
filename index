@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Memoria</title>
+    <!-- Incluimos Tailwind CSS para un diseño moderno y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Pacifico&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e0f2f1; /* Un color de fondo suave y temático */
+            background-image: linear-gradient(to bottom right, #e0f2f1, #c8e6c9);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column; /* Cambiado a columna para apilar los elementos */
+            align-items: center;
+            padding: 0; /* Eliminado el padding del body para subirlo todo */
+        }
+
+        .game-title {
+            font-family: 'Pacifico', cursive;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            color: #1b5e20; /* Verde oscuro para el título */
+        }
+
+        .menu-button {
+            transition: transform 0.2s, box-shadow 0.2s;
+            background: #4caf50; /* Un verde vibrante para los botones */
+            background-image: linear-gradient(to top left, #4caf50, #81c784);
+            color: white;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.15);
+        }
+        .menu-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .menu-button:active {
+            transform: translateY(0);
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .shortcut-button {
+            background-color: #ffc107; /* Amarillo para el atajo */
+            background-image: linear-gradient(to top left, #ffc107, #ffeb3b);
+            color: #212121;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.5);
+            transition: all 0.2s;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            border-bottom: 4px solid #ffa000;
+        }
+
+        .shortcut-button:disabled {
+            background-color: #bdbdbd;
+            background-image: linear-gradient(to top left, #e0e0e0, #f5f5f5);
+            border-color: #757575;
+            color: #616161;
+            transform: none;
+            box-shadow: none;
+            cursor: not-allowed !important;
+        }
+
+        .store-item-btn {
+            background-color: #4caf50;
+            background-image: linear-gradient(to top left, #4caf50, #81c784);
+            border-bottom: 4px solid #388e3c;
+            color: white;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+        }
+
+        .store-item-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .store-item-btn:disabled {
+            background-color: #a5d6a7;
+            background-image: none;
+            border-color: #66bb6a;
+            opacity: 0.7;
+            cursor: not-allowed !important;
+        }
+        
+        .game-container {
+            display: grid;
+            gap: 0.5rem; /* Un poco más de espacio entre las cartas */
+            max-width: 90%; /* Limita el ancho en pantallas grandes */
+            width: 100%;
+            margin: auto; /* Centra el tablero */
+        }
+        
+        /* Ajuste de tamaño de la carta para que sea responsiva */
+        .card {
+            width: 100%;
+            padding-top: 100%; /* Mantiene las cartas cuadradas */
+            position: relative;
+            perspective: 1000px; /* Necesario para el efecto 3D flip */
+            transition: transform 0.2s, box-shadow 0.2s; /* Añadimos la transición para el box-shadow en la carta principal */
+        }
+
+        /* El efecto de hover se aplica al contenedor principal de la carta */
+        .card:hover:not(.flipped):not(.matched) {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        .card-inner {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        
+        /* Nueva clase para resaltar cartas temporalmente con el atajo */
+        .card.highlight .card-inner {
+            transform: rotateY(180deg);
+            transition: transform 0.6s;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; /* Oculta la cara trasera al voltear */
+            border-radius: 0.75rem; /* Bordes redondeados */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem; /* Tamaño del emoji por defecto, ajustado para caber */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .card-front {
+            background: #fff; /* Color de la carta volteada */
+            transform: rotateY(180deg);
+        }
+
+        .card-back {
+            background: #4caf50; /* Color de la carta boca abajo */
+            background-image: linear-gradient(to top, #4caf50, #66bb6a);
+            border: 4px solid #388e3c; /* Borde más grande para darle presencia */
+        }
+
+        /* Estilo para las cartas que ya han sido emparejadas */
+        .card.matched {
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        /* Clases para manejar la visibilidad */
+        .hidden {
+            display: none;
+        }
+
+        /* Añadido para el icono de moneda */
+        .coin-icon {
+            font-size: 1.5rem;
+            color: #ffc107; /* Color de la moneda */
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+            margin-left: 0.5rem;
+        }
+
+        /* Estilo para el input de nombre */
+        #player-name-input, #code-input {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            border: 2px solid #ddd;
+            width: 100%;
+            text-align: center;
+            font-size: 1.25rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        #player-name-input:focus, #code-input:focus {
+            outline: none;
+            border-color: #4caf50;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.3);
+        }
+
+        /* Estilos para el modal del resultado */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(10px);
+        }
+
+        .store-item {
+            background: #e8f5e9;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            text-align: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .redeem-container {
+            background: #fff3e0;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+    </style>
+</head>
+<body>
+    
+    <!-- Contenedor principal del menú -->
+    <div id="main-menu" class="flex flex-col items-center space-y-8 max-w-lg w-full bg-white bg-opacity-80 p-8 md:p-12 rounded-3xl shadow-2xl backdrop-blur-md">
+        <h1 class="game-title text-4xl md:text-6xl text-center">Memoria Botánica</h1>
+        <!-- Campo para el nombre del jugador -->
+        <input type="text" id="player-name-input" placeholder="Ingresa tu nombre aquí" class="w-full text-center">
+        <div class="w-full flex flex-col space-y-4">
+            <button id="play-btn" class="menu-button w-full py-4 px-6 rounded-xl text-2xl md:text-3xl border-b-4 border-[#388e3c] opacity-50" disabled>
+                Jugar
+            </button>
+            <button id="instructions-btn" class="menu-button w-full py-3 px-6 rounded-xl text-xl md:text-2xl border-b-4 border-[#388e3c]">
+                Instrucciones
+            </button>
+            <button id="store-btn" class="menu-button w-full py-3 px-6 rounded-xl text-xl md:text-2xl border-b-4 border-[#388e3c]">
+                Tienda
+            </button>
+        </div>
+        <div id="message-box" class="mt-8 bg-gray-100 border border-gray-300 rounded-lg p-4 w-full text-center text-lg hidden"></div>
+    </div>
+
+    <!-- Contenedor de la tienda -->
+    <div id="store-container" class="hidden flex-col items-center space-y-8 max-w-2xl w-full bg-white bg-opacity-80 p-8 md:p-12 rounded-3xl shadow-2xl backdrop-blur-md">
+        <h1 class="game-title text-4xl md:text-6xl text-center">Tienda</h1>
+        <div class="w-full text-right text-lg font-bold">
+            Monedas: <span id="store-coins-display">0</span><span class="coin-icon">💰</span>
+        </div>
+
+        <!-- Nueva sección para canjear códigos -->
+        <div class="redeem-container w-full flex flex-col items-center space-y-4">
+            <h3 class="text-2xl font-bold text-gray-800">Canjear Código</h3>
+            <input type="text" id="code-input" placeholder="Ingresa tu código" class="w-full text-center">
+            <button id="redeem-btn" class="store-item-btn w-full py-2 px-4 rounded-xl text-lg border-b-4 border-[#ffa000]">
+                Canjear
+            </button>
+            <div id="store-message-box" class="mt-4 bg-gray-100 border border-gray-300 rounded-lg p-3 w-full text-center text-base hidden"></div>
+        </div>
+
+        <div id="store-items-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+            <!-- Items de la tienda se generarán aquí -->
+        </div>
+        <button id="back-to-menu-btn" class="menu-button w-full py-3 px-6 rounded-xl text-xl md:text-2xl border-b-4 border-[#388e3c]">
+            Volver al Menú
+        </button>
+    </div>
+
+    <!-- Contenedor principal del juego -->
+    <div id="game-container" class="hidden flex-col items-center w-full h-full pt-4 px-4">
+        <!-- Puntuación, mensaje y botones -->
+        <div class="w-full flex justify-between items-center text-xl md:text-2xl font-bold text-gray-800 max-w-2xl bg-white bg-opacity-80 p-6 rounded-3xl shadow-lg backdrop-blur-md">
+            <h2 id="level-display">Nivel 1</h2>
+            <button id="shortcut-btn" class="shortcut-button text-sm md:text-base">Atajo</button>
+            <div class="flex items-center space-x-4">
+                <span>Puntuación: <span id="score">0</span></span>
+                <span>Monedas: <span id="coins">0</span><span class="coin-icon">💰</span></span>
+            </div>
+            <!-- Nuevo botón para volver al menú -->
+            <button id="back-to-menu-game-btn" class="menu-button text-sm py-2 px-4 rounded-xl border-b-4 border-[#388e3c]">
+                Volver al Menú
+            </button>
+        </div>
+        
+        <!-- Contenedor del tablero de juego -->
+        <div id="game-board" class="game-container w-full h-full justify-center items-center">
+            <!-- Las cartas se generarán aquí con JavaScript -->
+        </div>
+
+        <!-- Mensaje de estado del juego -->
+        <div id="game-message-box" class="mt-8 text-center text-2xl font-bold hidden"></div>
+    </div>
+
+    <!-- Modal de victoria/subida de nivel -->
+    <div id="win-modal" class="modal hidden">
+        <div class="modal-content flex flex-col items-center space-y-6">
+            <h2 id="modal-title" class="text-3xl font-bold text-gray-800">¡Nivel 1 completado!</h2>
+            <p id="modal-message" class="text-xl text-gray-600">Has obtenido <span class="text-2xl font-bold text-yellow-500">+5 monedas</span></p>
+            <button id="modal-button" class="menu-button py-3 px-6 rounded-xl text-xl md:text-2xl border-b-4 border-[#388e3c]">
+                Siguiente Nivel
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Variables de estado del juego ---
+        const cardImages = ['🌱', '🌿', '🌾', '🌷', '🌸', '🌻', '🌵', '🌴', '🌲', '🌳', '🌺', '🌼'];
+        const levels = [
+            { pairs: 8, cols: 4, rows: 4, fontSize: '1.8rem' }, // Nivel 1: 16 cartas (8 pares)
+            { pairs: 10, cols: 5, rows: 4, fontSize: '1.6rem' },  // Nivel 2: 20 cartas (10 pares)
+            { pairs: 12, cols: 6, rows: 4, fontSize: '1.3rem' }   // Nivel 3: 24 cartas (12 pares)
+        ];
+
+        let gameBoard = document.getElementById('game-board');
+        let levelDisplay = document.getElementById('level-display');
+        let scoreDisplay = document.getElementById('score');
+        let coinsDisplay = document.getElementById('coins');
+        let gameMessageBox = document.getElementById('game-message-box');
+        let mainMenu = document.getElementById('main-menu');
+        let gameContainer = document.getElementById('game-container');
+        let playerNameInput = document.getElementById('player-name-input');
+        let playBtn = document.getElementById('play-btn');
+
+        // Referencias para el nuevo modal
+        let winModal = document.getElementById('win-modal');
+        let modalTitle = document.getElementById('modal-title');
+        let modalMessage = document.getElementById('modal-message');
+        let modalButton = document.getElementById('modal-button');
+        
+        // Referencia para el nuevo botón de atajo
+        let shortcutBtn = document.getElementById('shortcut-btn');
+        let isShortcutOnCooldown = false;
+
+        // Referencias para la tienda
+        let storeBtn = document.getElementById('store-btn');
+        let storeContainer = document.getElementById('store-container');
+        let backToMenuBtn = document.getElementById('back-to-menu-btn');
+        let storeCoinsDisplay = document.getElementById('store-coins-display');
+        let storeItemsGrid = document.getElementById('store-items-grid');
+        
+        // Nuevas referencias para la sección de canje de códigos
+        let codeInput = document.getElementById('code-input');
+        let redeemBtn = document.getElementById('redeem-btn');
+        let storeMessageBox = document.getElementById('store-message-box');
+        let isCodeRedeemed = false; // Flag para evitar que el código sea canjeado dos veces
+
+        // Nueva referencia para el botón de volver al menú en el juego
+        let backToMenuGameBtn = document.getElementById('back-to-menu-game-btn');
+
+        let cards = [];
+        let flippedCards = [];
+        let score = 0;
+        let coins = 0;
+        let matchesFound = 0;
+        let lockBoard = false;
+        let currentLevel = 0;
+        let playerName = '';
+
+        // Variable para almacenar el cursor comprado
+        let currentCustomCursor = 'auto';
+
+        // Definición de los artículos de la tienda
+        const storeItems = [
+            {
+                name: 'Pulsera de Agua',
+                icon: '💧',
+                cost: 10,
+                cursor: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 100 100'><text y='90' font-size='90'>💧</text></svg>") 15 15, auto`
+            },
+            {
+                name: 'Pulsera de Fuego',
+                icon: '🔥',
+                cost: 15,
+                cursor: `url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org/2000/svg' width='40' height='40' viewBox='0 0 100 100'><text y='90' font-size='90'>🔥</text></svg>") 15 15, auto`
+            },
+            {
+                name: 'Pulsera de Bosque',
+                icon: '🌳',
+                cost: 20,
+                cursor: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 100 100'><text y='90' font-size='90'>🌳</text></svg>") 15 15, auto`
+            },
+        ];
+
+        // --- Funciones del juego ---
+
+        // Función para actualizar el cursor en toda la interfaz
+        function updateCursors() {
+            // Aplicar el cursor al cuerpo principal
+            document.body.style.cursor = currentCustomCursor;
+
+            // Aplicar el cursor a todos los botones y cartas
+            const interactiveElements = document.querySelectorAll('.menu-button, .store-item-btn, .shortcut-button, .card');
+            interactiveElements.forEach(el => {
+                if (el.disabled) {
+                    el.style.cursor = 'not-allowed';
+                } else {
+                    el.style.cursor = currentCustomCursor;
+                }
+            });
+        }
+
+        // Función para cambiar de vista (menú, juego o tienda)
+        function changeView(view) {
+            mainMenu.classList.add('hidden');
+            gameContainer.classList.add('hidden');
+            storeContainer.classList.add('hidden');
+            winModal.classList.add('hidden');
+
+            if (view === 'menu') {
+                mainMenu.classList.remove('hidden');
+            } else if (view === 'game') {
+                gameContainer.classList.remove('hidden');
+            } else if (view === 'store') {
+                storeContainer.classList.remove('hidden');
+                renderStore(); // Renderiza la tienda cada vez que se abre
+            }
+            // Asegurarse de que el cursor se actualice después de cambiar la vista
+            updateCursors();
+        }
+
+        // Función para duplicar las cartas y mezclarlas
+        function shuffleCards(numPairs) {
+            const levelImages = cardImages.slice(0, numPairs);
+            cards = levelImages.concat(levelImages);
+            
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+        }
+
+        // Función para crear las cartas en el HTML
+        function createCards() {
+            const levelConfig = levels[currentLevel];
+            shuffleCards(levelConfig.pairs);
+            gameBoard.innerHTML = '';
+            matchesFound = 0;
+            
+            // Ajusta el grid para que sea responsivo y muestre todas las cartas
+            gameBoard.style.gridTemplateColumns = `repeat(${levelConfig.cols}, minmax(0, 1fr))`;
+            gameBoard.style.gridTemplateRows = `repeat(${levelConfig.rows}, minmax(0, 1fr))`;
+            levelDisplay.textContent = `Nivel ${currentLevel + 1}`;
+            gameMessageBox.classList.add('hidden');
+
+            cards.forEach((image, index) => {
+                // Creamos un solo contenedor para la carta
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.image = image;
+                card.id = `card-${index}`;
+
+                // Creamos el inner de la carta
+                const cardInner = document.createElement('div');
+                cardInner.classList.add('card-inner');
+                
+                // Creamos la cara frontal
+                const cardFront = document.createElement('div');
+                cardFront.classList.add('card-front');
+                cardFront.textContent = image;
+                cardFront.style.fontSize = levelConfig.fontSize;
+
+                // Creamos la cara trasera
+                const cardBack = document.createElement('div');
+                cardBack.classList.add('card-back');
+
+                // Agregamos las caras al inner
+                cardInner.appendChild(cardFront);
+                cardInner.appendChild(cardBack);
+                
+                // Agregamos el inner al contenedor de la carta
+                card.appendChild(cardInner);
+                
+                // Agregamos la carta al tablero
+                gameBoard.appendChild(card);
+
+                // El evento de clic se adjunta al contenedor principal de la carta
+                card.addEventListener('click', () => flipCard(card));
+            });
+
+            // Aplicar el cursor a las cartas recién creadas
+            updateCursors();
+        }
+
+        // Función que se ejecuta al voltear una carta
+        function flipCard(cardElement) {
+            if (lockBoard) return;
+            if (cardElement.classList.contains('flipped')) return;
+            
+            cardElement.classList.add('flipped');
+            flippedCards.push(cardElement);
+
+            if (flippedCards.length === 2) {
+                lockBoard = true;
+                setTimeout(() => {
+                    checkForMatch();
+                }, 800);
+            }
+        }
+
+        // Función para verificar si las dos cartas volteadas coinciden
+        function checkForMatch() {
+            const [card1, card2] = flippedCards;
+            const isMatch = card1.dataset.image === card2.dataset.image;
+
+            if (isMatch) {
+                score += 10;
+                scoreDisplay.textContent = score;
+                matchesFound++;
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                
+                setTimeout(() => {
+                    resetTurn();
+                    checkWin();
+                }, 200);
+
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    resetTurn();
+                }, 1000);
+            }
+        }
+
+        // Resetea el turno
+        function resetTurn() {
+            flippedCards = [];
+            lockBoard = false;
+        }
+
+        // Verifica si el jugador ha ganado el nivel
+        function checkWin() {
+            if (matchesFound === levels[currentLevel].pairs) {
+                coins += 5;
+                coinsDisplay.textContent = coins;
+                
+                // Comprobamos si es el último nivel
+                if (currentLevel === levels.length - 1) {
+                    modalTitle.textContent = '¡Felicidades, has ganado el juego!';
+                    modalMessage.textContent = `Has terminado con ${coins} monedas y ${score} puntos.`;
+                    modalButton.textContent = 'Volver al Menú';
+                    modalButton.onclick = () => {
+                        currentLevel = 0;
+                        score = 0;
+                        changeView('menu');
+                    };
+                } else {
+                    modalTitle.textContent = `¡Nivel ${currentLevel + 1} completado!`;
+                    modalMessage.innerHTML = `Has obtenido <span class="font-bold text-yellow-500">+5 monedas</span>.`;
+                    modalButton.textContent = 'Siguiente Nivel';
+                    modalButton.onclick = () => {
+                        currentLevel++;
+                        winModal.classList.add('hidden');
+                        createCards();
+                    };
+                }
+                winModal.classList.remove('hidden');
+            }
+        }
+        
+        // --- Función y lógica del atajo ---
+        function useShortcut() {
+            if (isShortcutOnCooldown) {
+                return;
+            }
+
+            // Desactiva el botón y activa el cooldown
+            isShortcutOnCooldown = true;
+            shortcutBtn.disabled = true;
+
+            const allCards = Array.from(document.querySelectorAll('.card:not(.flipped):not(.matched)'));
+            
+            // Si no hay suficientes cartas para un par, no hacemos nada
+            if (allCards.length < 2) {
+                isShortcutOnCooldown = false;
+                shortcutBtn.disabled = false;
+                updateCursors(); // Re-habilitar el cursor del botón
+                return;
+            }
+
+            // Agrupa las cartas por su emoji para encontrar pares
+            const pairs = {};
+            allCards.forEach(card => {
+                const image = card.dataset.image;
+                if (!pairs[image]) {
+                    pairs[image] = [];
+                }
+                pairs[image].push(card);
+            });
+
+            let foundPair = null;
+            for (const image in pairs) {
+                if (pairs[image].length >= 2) {
+                    foundPair = pairs[image].slice(0, 2); // Tomamos el primer par que encontremos
+                    break;
+                }
+            }
+
+            if (foundPair) {
+                // Voltea y resalta el par por 2 segundos
+                foundPair.forEach(card => {
+                    card.classList.add('flipped', 'highlight');
+                });
+                
+                setTimeout(() => {
+                    foundPair.forEach(card => {
+                        card.classList.remove('flipped', 'highlight');
+                    });
+                }, 2000); // 2 segundos
+            }
+
+            // Inicia la cuenta regresiva de 60 segundos
+            let cooldown = 60;
+            shortcutBtn.textContent = `${cooldown}s`;
+            
+            const cooldownInterval = setInterval(() => {
+                cooldown--;
+                if (cooldown > 0) {
+                    shortcutBtn.textContent = `${cooldown}s`;
+                } else {
+                    clearInterval(cooldownInterval);
+                    shortcutBtn.textContent = 'Atajo';
+                    isShortcutOnCooldown = false;
+                    shortcutBtn.disabled = false;
+                    updateCursors(); // Re-habilitar el cursor del botón
+                }
+            }, 1000); // 1 segundo
+        }
+
+        // --- Lógica de la tienda ---
+        function renderStore() {
+            storeCoinsDisplay.textContent = coins;
+            storeItemsGrid.innerHTML = ''; // Limpiamos la cuadrícula antes de renderizar
+            
+            storeItems.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.classList.add('store-item', 'flex', 'flex-col', 'items-center', 'space-y-4');
+                itemDiv.innerHTML = `
+                    <div class="text-5xl">${item.icon}</div>
+                    <div class="font-bold text-xl">${item.name}</div>
+                    <div class="flex items-center text-lg">
+                        Costo: ${item.cost}<span class="coin-icon">💰</span>
+                    </div>
+                    <button class="store-item-btn w-full">Comprar</button>
+                `;
+
+                const buyBtn = itemDiv.querySelector('.store-item-btn');
+                buyBtn.addEventListener('click', () => buyCursor(item));
+                
+                // Deshabilitar el botón si el usuario no tiene suficientes monedas
+                if (coins < item.cost) {
+                    buyBtn.disabled = true;
+                    buyBtn.textContent = 'Sin Monedas';
+                }
+
+                storeItemsGrid.appendChild(itemDiv);
+            });
+            
+            // Actualizar el estado del botón de canje al renderizar la tienda
+            if(isCodeRedeemed) {
+                redeemBtn.disabled = true;
+                codeInput.disabled = true;
+                redeemBtn.textContent = 'Canjeado';
+            } else {
+                redeemBtn.disabled = false;
+                codeInput.disabled = false;
+                redeemBtn.textContent = 'Canjear';
+            }
+            updateCursors(); // Asegurar que los botones de la tienda tengan el cursor correcto
+        }
+        
+        // Función para canjear un código
+        function redeemCode() {
+            const code = codeInput.value.trim().toUpperCase();
+            const validCode = "CHITO";
+            const reward = 10;
+            let message = '';
+
+            if (isCodeRedeemed) {
+                message = 'El código ya ha sido canjeado.';
+            } else if (code === validCode) {
+                coins += reward;
+                coinsDisplay.textContent = coins;
+                isCodeRedeemed = true;
+                message = '¡Código canjeado! Has recibido 10 monedas. 🎉';
+                
+                // Llamada crucial para actualizar la tienda y habilitar los botones
+                renderStore();
+
+            } else {
+                message = 'Código inválido. Inténtalo de nuevo.';
+            }
+
+            // Mostrar el mensaje en la tienda
+            storeMessageBox.textContent = message;
+            storeMessageBox.classList.remove('hidden');
+            setTimeout(() => {
+                storeMessageBox.classList.add('hidden');
+            }, 5000); // Ocultar el mensaje después de 5 segundos
+        }
+
+        function buyCursor(item) {
+            if (coins >= item.cost) {
+                coins -= item.cost;
+                coinsDisplay.textContent = coins;
+                storeCoinsDisplay.textContent = coins;
+                currentCustomCursor = item.cursor;
+                updateCursors();
+
+                // Mensaje de éxito
+                const messageBox = document.getElementById('message-box');
+                messageBox.textContent = `¡Has comprado la ${item.name}!`;
+                messageBox.classList.remove('hidden');
+                setTimeout(() => {
+                    messageBox.classList.add('hidden');
+                }, 3000);
+
+                renderStore(); // Volver a renderizar la tienda para actualizar los estados de los botones
+            } else {
+                // Mensaje de error (no hay suficientes monedas)
+                const messageBox = document.getElementById('message-box');
+                messageBox.textContent = '¡No tienes suficientes monedas!';
+                messageBox.classList.remove('hidden');
+                setTimeout(() => {
+                    messageBox.classList.add('hidden');
+                }, 3000);
+            }
+        }
+        
+        // --- Eventos de los botones del menú y del campo de nombre ---
+        playerNameInput.addEventListener('input', async (event) => {
+            playerName = event.target.value.trim();
+            if (playerName !== '') {
+                playBtn.disabled = false;
+                playBtn.classList.remove('opacity-50');
+            } else {
+                playBtn.disabled = true;
+                playBtn.classList.add('opacity-50');
+            }
+            updateCursors(); // Actualizar el cursor del botón al cambiar su estado
+        });
+
+        playBtn.addEventListener('click', () => {
+            if (playerName !== '') {
+                // Solo se reinicia el nivel y la puntuación, las monedas se mantienen
+                currentLevel = 0;
+                score = 0;
+                scoreDisplay.textContent = score;
+                coinsDisplay.textContent = coins;
+                changeView('game');
+                createCards();
+            }
+        });
+
+        // Evento para el nuevo botón de volver al menú en el juego
+        backToMenuGameBtn.addEventListener('click', () => {
+            // Se reinicia el juego, pero las monedas se mantienen
+            currentLevel = 0;
+            score = 0;
+            scoreDisplay.textContent = 0;
+            changeView('menu');
+        });
+
+        document.getElementById('instructions-btn').addEventListener('click', () => {
+            const messageBox = document.getElementById('message-box');
+            messageBox.textContent = 'Voltea dos cartas y encuentra su par. ¡Gana puntos por cada pareja!';
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        });
+
+        // Evento para el botón de atajo
+        shortcutBtn.addEventListener('click', useShortcut);
+
+        // Eventos para la tienda
+        storeBtn.addEventListener('click', () => changeView('store'));
+        backToMenuBtn.addEventListener('click', () => changeView('menu'));
+        // Evento para el botón de canjear
+        redeemBtn.addEventListener('click', redeemCode);
+    </script>
+</body>
+</html>
